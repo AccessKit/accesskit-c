@@ -3,7 +3,14 @@
 // the LICENSE-APACHE file) or the MIT license (found in
 // the LICENSE-MIT file), at your option.
 
-use accesskit_android::*;
+use accesskit_android::{
+    jni::{
+        Env, EnvUnowned,
+        errors::{Result, ThrowRuntimeExAndDefault},
+        objects::JObject,
+    },
+    *,
+};
 use std::os::raw::c_void;
 
 use crate::{
@@ -11,6 +18,22 @@ use crate::{
     FfiActivationHandler, box_from_ptr, mut_from_ptr, ref_from_ptr, tree_update_factory,
     tree_update_factory_userdata,
 };
+
+/// Runs `f` with an [`Env`] wrapping `env`. If `f` fails, a Java exception
+/// is left pending, to be thrown when control returns to Java, and the
+/// default value of `T` is returned.
+///
+/// # Safety
+///
+/// `env` must be a valid, non-null `JNIEnv` pointer attached to the current
+/// thread, and `'local` must not outlive the JNI stack frame it belongs to.
+unsafe fn with_env<'local, T: Default + 'local>(
+    env: *mut jni::sys::JNIEnv,
+    f: impl FnOnce(&mut Env<'local>) -> Result<T>,
+) -> T {
+    let mut env = unsafe { EnvUnowned::from_raw(env) };
+    env.with_env(f).resolve::<ThrowRuntimeExAndDefault>()
+}
 
 pub struct android_platform_action {
     _private: [u8; 0],
@@ -23,15 +46,20 @@ impl CastPtr for android_platform_action {
 impl BoxCastPtr for android_platform_action {}
 
 impl android_platform_action {
+    /// Returns null if the action is not supported. If a JNI error occurs,
+    /// null is returned and a Java exception is left pending.
     #[unsafe(no_mangle)]
     pub extern "C" fn accesskit_android_platform_action_from_java(
         env: *mut jni::sys::JNIEnv,
         action: jni::sys::jint,
         arguments: jni::sys::jobject,
     ) -> *mut android_platform_action {
-        let mut env = unsafe { jni::JNIEnv::from_raw(env).unwrap() };
-        let arguments = unsafe { jni::objects::JObject::from_raw(arguments) };
-        let platform_action = PlatformAction::from_java(&mut env, action, &arguments);
+        let platform_action = unsafe {
+            with_env(env, |env| {
+                let arguments = JObject::from_raw(env, arguments);
+                PlatformAction::from_java(env, action, &arguments)
+            })
+        };
         BoxCastPtr::to_nullable_mut_ptr(platform_action)
     }
 
@@ -53,6 +81,8 @@ impl BoxCastPtr for android_queued_events {}
 
 impl android_queued_events {
     /// Memory is also freed when calling this function.
+    ///
+    /// If a JNI error occurs, a Java exception is left pending.
     #[unsafe(no_mangle)]
     pub extern "C" fn accesskit_android_queued_events_raise(
         events: *mut android_queued_events,
@@ -60,9 +90,12 @@ impl android_queued_events {
         host: jni::sys::jobject,
     ) {
         let events = box_from_ptr(events);
-        let mut env = unsafe { jni::JNIEnv::from_raw(env).unwrap() };
-        let host = unsafe { jni::objects::JObject::from_raw(host) };
-        events.raise(&mut env, &host);
+        unsafe {
+            with_env(env, |env| {
+                let host = JObject::from_raw(env, host);
+                events.raise(env, &host)
+            })
+        }
     }
 }
 
@@ -103,6 +136,8 @@ impl android_adapter {
         BoxCastPtr::to_nullable_mut_ptr(events)
     }
 
+    /// If a JNI error occurs, null is returned and a Java exception is left
+    /// pending.
     #[unsafe(no_mangle)]
     pub extern "C" fn accesskit_android_adapter_create_accessibility_node_info(
         adapter: *mut android_adapter,
@@ -115,18 +150,22 @@ impl android_adapter {
         let adapter = mut_from_ptr(adapter);
         let mut activation_handler =
             FfiActivationHandler::new(activation_handler, activation_handler_userdata);
-        let mut env = unsafe { jni::JNIEnv::from_raw(env).unwrap() };
-        let host = unsafe { jni::objects::JObject::from_raw(host) };
-        adapter
-            .create_accessibility_node_info(
-                &mut activation_handler,
-                &mut env,
-                &host,
-                virtual_view_id,
-            )
-            .into_raw()
+        unsafe {
+            with_env(env, |env| {
+                let host = JObject::from_raw(env, host);
+                adapter.create_accessibility_node_info(
+                    &mut activation_handler,
+                    env,
+                    &host,
+                    virtual_view_id,
+                )
+            })
+        }
+        .into_raw()
     }
 
+    /// If a JNI error occurs, null is returned and a Java exception is left
+    /// pending.
     #[unsafe(no_mangle)]
     pub extern "C" fn accesskit_android_adapter_find_focus(
         adapter: *mut android_adapter,
@@ -139,11 +178,13 @@ impl android_adapter {
         let adapter = mut_from_ptr(adapter);
         let mut activation_handler =
             FfiActivationHandler::new(activation_handler, activation_handler_userdata);
-        let mut env = unsafe { jni::JNIEnv::from_raw(env).unwrap() };
-        let host = unsafe { jni::objects::JObject::from_raw(host) };
-        adapter
-            .find_focus(&mut activation_handler, &mut env, &host, focus_type)
-            .into_raw()
+        unsafe {
+            with_env(env, |env| {
+                let host = JObject::from_raw(env, host);
+                adapter.find_focus(&mut activation_handler, env, &host, focus_type)
+            })
+        }
+        .into_raw()
     }
 
     /// You must call `accesskit_android_queued_events_raise` on the returned pointer. It can be null if the adapter is not active.
@@ -191,6 +232,8 @@ impl CastPtr for android_injecting_adapter {
 impl BoxCastPtr for android_injecting_adapter {}
 
 impl android_injecting_adapter {
+    /// If a JNI error occurs, null is returned and a Java exception is left
+    /// pending.
     #[unsafe(no_mangle)]
     pub extern "C" fn accesskit_android_injecting_adapter_new(
         env: *mut jni::sys::JNIEnv,
@@ -200,13 +243,21 @@ impl android_injecting_adapter {
         action_handler: ActionHandlerCallback,
         action_handler_userdata: *mut c_void,
     ) -> *mut android_injecting_adapter {
-        let mut env = unsafe { jni::JNIEnv::from_raw(env).unwrap() };
-        let host = unsafe { jni::objects::JObject::from_raw(host) };
         let activation_handler =
             FfiActivationHandler::new(activation_handler, activation_handler_userdata);
         let action_handler = FfiActionHandler::new(action_handler, action_handler_userdata);
-        let adapter = InjectingAdapter::new(&mut env, &host, activation_handler, action_handler);
-        BoxCastPtr::to_mut_ptr(adapter)
+        let adapter = unsafe {
+            with_env(env, |env| {
+                let host = JObject::from_raw(env, host);
+                Ok(Some(InjectingAdapter::new(
+                    env,
+                    &host,
+                    activation_handler,
+                    action_handler,
+                )))
+            })
+        };
+        BoxCastPtr::to_nullable_mut_ptr(adapter)
     }
 
     #[unsafe(no_mangle)]
