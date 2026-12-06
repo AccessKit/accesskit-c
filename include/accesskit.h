@@ -2535,6 +2535,10 @@ struct accesskit_vec2 accesskit_vec2_scale(struct accesskit_vec2 vec,
 struct accesskit_vec2 accesskit_vec2_neg(struct accesskit_vec2 vec);
 
 #if defined(__ANDROID__)
+/**
+ * Returns null if the action is not supported. If a JNI error occurs,
+ * null is returned and a Java exception is left pending.
+ */
 struct accesskit_android_platform_action *
 accesskit_android_platform_action_from_java(JNIEnv *env, jint action,
                                             jobject arguments);
@@ -2548,6 +2552,8 @@ void accesskit_android_platform_action_free(
 #if defined(__ANDROID__)
 /**
  * Memory is also freed when calling this function.
+ *
+ * If a JNI error occurs, a Java exception is left pending.
  */
 void accesskit_android_queued_events_raise(
     struct accesskit_android_queued_events *events, JNIEnv *env, jobject host);
@@ -2574,6 +2580,10 @@ accesskit_android_adapter_update_if_active(
 #endif
 
 #if defined(__ANDROID__)
+/**
+ * If a JNI error occurs, null is returned and a Java exception is left
+ * pending.
+ */
 jobject accesskit_android_adapter_create_accessibility_node_info(
     struct accesskit_android_adapter *adapter,
     accesskit_activation_handler_callback activation_handler,
@@ -2582,6 +2592,10 @@ jobject accesskit_android_adapter_create_accessibility_node_info(
 #endif
 
 #if defined(__ANDROID__)
+/**
+ * If a JNI error occurs, null is returned and a Java exception is left
+ * pending.
+ */
 jobject accesskit_android_adapter_find_focus(
     struct accesskit_android_adapter *adapter,
     accesskit_activation_handler_callback activation_handler,
@@ -2615,6 +2629,10 @@ accesskit_android_adapter_on_hover_event(
 #endif
 
 #if defined(__ANDROID__)
+/**
+ * If a JNI error occurs, null is returned and a Java exception is left
+ * pending.
+ */
 struct accesskit_android_injecting_adapter *
 accesskit_android_injecting_adapter_new(
     JNIEnv *env, jobject host,
@@ -2721,10 +2739,85 @@ void *accesskit_ios_adapter_accessibility_elements(
 /**
  * Returns a pointer to the accessibility element at the specified point,
  * or null if none. Ownership of the pointer is not transferred.
- * This corresponds to `accessibilityHitTest:`.
+ * This corresponds to `accessibilityHitTest:withEvent:`.
  */
 void *accesskit_ios_adapter_hit_test(struct accesskit_ios_adapter *adapter,
                                      double x, double y);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * Tell the adapter that `view`, which has just become the first
+ * responder, is editing the given text input node, so that assistive
+ * technologies follow the text while it's edited. Call
+ * `accesskit_ios_adapter_clear_text_input_view` once editing stops.
+ *
+ * The view should be a subview of the adapter's view, with a non-zero
+ * size, and its `UITextInput` implementation must use the positions and
+ * ranges created by `accesskit_ios_text_position_new` and
+ * `accesskit_ios_text_range_new`. The adapter only keeps a weak
+ * reference to it.
+ *
+ * While it edits a password, assistive technologies read the view's
+ * `accessibilityValue`, which must then mask each UTF-16 code unit of
+ * the text.
+ *
+ * # Safety
+ *
+ * `view` must be a valid, unreleased pointer to a `UIView` that
+ * conforms to `UITextInput`.
+ */
+void accesskit_ios_adapter_set_text_input_view(
+    struct accesskit_ios_adapter *adapter, void *view,
+    accesskit_node_id node_id, struct accesskit_tree_id tree_id);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * Tell the adapter that the view passed to
+ * `accesskit_ios_adapter_set_text_input_view` stopped editing.
+ */
+void accesskit_ios_adapter_clear_text_input_view(
+    struct accesskit_ios_adapter *adapter);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * Returns a pointer to an object conforming to `UITextInputTokenizer`,
+ * to return from the `tokenizer` property of `view`, the view passed to
+ * `accesskit_ios_adapter_set_text_input_view`.
+ * Ownership of the pointer is not transferred: the object is
+ * autoreleased, so retain it if you keep it.
+ *
+ * This function must be called on the main thread.
+ *
+ * # Safety
+ *
+ * `view` must be a valid, unreleased pointer to a `UIView` that
+ * conforms to `UITextInput`.
+ */
+void *accesskit_ios_adapter_text_tokenizer(
+    struct accesskit_ios_adapter *adapter, void *view);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * Move the accessibility focus from the view passed to
+ * `accesskit_ios_adapter_set_text_input_view` to the text input node it is
+ * editing. Call this from the view's
+ * `accessibilityElementDidBecomeFocused` when its
+ * `accessibilityElementIsFocused` returns `YES`.
+ *
+ * You must call `accesskit_ios_queued_events_raise` on the returned pointer. It
+ * can be null if the adapter is not active.
+ */
+struct accesskit_ios_queued_events *
+accesskit_ios_adapter_redirect_accessibility_focus(
+    struct accesskit_ios_adapter *adapter);
 #endif
 
 #if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
@@ -2794,6 +2887,160 @@ accesskit_ios_subclassing_adapter_update_if_active(
     struct accesskit_ios_subclassing_adapter *adapter,
     accesskit_tree_update_factory update_factory,
     void *update_factory_userdata);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * Tell the adapter that `view`, which has just become the first
+ * responder, is editing the given text input node, so that assistive
+ * technologies follow the text while it's edited. Call
+ * `accesskit_ios_subclassing_adapter_clear_text_input_view` once editing stops.
+ *
+ * The view should be a subview of the adapter's view, with a non-zero
+ * size, and its `UITextInput` implementation must use the positions and
+ * ranges created by `accesskit_ios_text_position_new` and
+ * `accesskit_ios_text_range_new`. The adapter only keeps a weak
+ * reference to it.
+ *
+ * While it edits a password, assistive technologies read the view's
+ * `accessibilityValue`, which must then mask each UTF-16 code unit of
+ * the text.
+ *
+ * # Safety
+ *
+ * `view` must be a valid, unreleased pointer to a `UIView` that
+ * conforms to `UITextInput`.
+ */
+void accesskit_ios_subclassing_adapter_set_text_input_view(
+    struct accesskit_ios_subclassing_adapter *adapter, void *view,
+    accesskit_node_id node_id, struct accesskit_tree_id tree_id);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * Tell the adapter that the view passed to
+ * `accesskit_ios_subclassing_adapter_set_text_input_view` stopped editing.
+ */
+void accesskit_ios_subclassing_adapter_clear_text_input_view(
+    struct accesskit_ios_subclassing_adapter *adapter);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * Returns a pointer to an object conforming to `UITextInputTokenizer`,
+ * to return from the `tokenizer` property of `view`, the view passed to
+ * `accesskit_ios_subclassing_adapter_set_text_input_view`.
+ * Ownership of the pointer is not transferred: the object is
+ * autoreleased, so retain it if you keep it.
+ *
+ * This function must be called on the main thread.
+ *
+ * # Safety
+ *
+ * `view` must be a valid, unreleased pointer to a `UIView` that
+ * conforms to `UITextInput`.
+ */
+void *accesskit_ios_subclassing_adapter_text_tokenizer(
+    struct accesskit_ios_subclassing_adapter *adapter, void *view);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * Move the accessibility focus from the view passed to
+ * `accesskit_ios_subclassing_adapter_set_text_input_view` to the text input
+ * node it is editing. Call this from the view's
+ * `accessibilityElementDidBecomeFocused` when its
+ * `accessibilityElementIsFocused` returns `YES`.
+ *
+ * You must call `accesskit_ios_queued_events_raise` on the returned pointer. It
+ * can be null if the adapter is not active.
+ */
+struct accesskit_ios_queued_events *
+accesskit_ios_subclassing_adapter_redirect_accessibility_focus(
+    struct accesskit_ios_subclassing_adapter *adapter);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * Returns a pointer to a `UITextPosition` at the given UTF-16 index, for
+ * the view passed to `accesskit_ios_adapter_set_text_input_view` or
+ * `accesskit_ios_subclassing_adapter_set_text_input_view`.
+ * Ownership of the pointer is transferred to the caller, who must release
+ * it, for example with `CFRelease` or `__bridge_transfer`.
+ *
+ * This function must be called on the main thread.
+ */
+void *accesskit_ios_text_position_new(size_t index);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * If `position` is a `UITextPosition` returned by
+ * `accesskit_ios_text_position_new` or by one of AccessKit's text ranges,
+ * stores its UTF-16 index in `index` and returns true. Otherwise, returns
+ * false. `position` may be null.
+ *
+ * # Safety
+ *
+ * `position` must be null or a valid pointer to a `UITextPosition`.
+ * `index` must be a valid pointer.
+ */
+bool accesskit_ios_text_position_index(void *position, size_t *index);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * Returns a pointer to a `UITextRange` covering the given UTF-16 range,
+ * for the view passed to `accesskit_ios_adapter_set_text_input_view` or
+ * `accesskit_ios_subclassing_adapter_set_text_input_view`.
+ * Ownership of the pointer is transferred to the caller, who must release
+ * it, for example with `CFRelease` or `__bridge_transfer`.
+ *
+ * This function must be called on the main thread.
+ */
+void *accesskit_ios_text_range_new(size_t start, size_t end);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * If `range` is a `UITextRange` returned by `accesskit_ios_text_range_new`,
+ * stores its UTF-16 bounds in `start` and `end` and returns true.
+ * Otherwise, returns false. `range` may be null.
+ *
+ * # Safety
+ *
+ * `range` must be null or a valid pointer to a `UITextRange`.
+ * `start` and `end` must be valid pointers.
+ */
+bool accesskit_ios_text_range_range(void *range, size_t *start, size_t *end);
+#endif
+
+#if (defined(ACCESSKIT_IOS) || defined(ACCESSKIT_TVOS) || \
+     defined(ACCESSKIT_VISIONOS) || defined(ACCESSKIT_WATCHOS))
+/**
+ * Returns a pointer to an `NSArray` of `UITextSelectionRect`, to return
+ * from `selectionRectsForRange:`. `rects` are the horizontal,
+ * left-to-right rectangles of the selection, from its start to its end,
+ * in the coordinate space of the view.
+ * Ownership of the pointer is transferred to the caller, who must release
+ * it, for example with `CFRelease` or `__bridge_transfer`.
+ *
+ * This function must be called on the main thread.
+ *
+ * # Safety
+ *
+ * `rects` must point to `length` rectangles. It may be null if `length` is 0.
+ */
+void *accesskit_ios_text_selection_rects_new(const struct accesskit_rect *rects,
+                                             size_t length);
 #endif
 
 #if defined(ACCESSKIT_MACOS)

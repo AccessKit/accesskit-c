@@ -17,22 +17,25 @@ cbindgen = []
 android-embedded-dex = ["accesskit_android/embedded-dex"]
 
 [dependencies]
-accesskit = "0.25.1"
+accesskit = "0.25.2"
 
 [target.'cfg(target_os = "windows")'.dependencies]
-accesskit_windows = "0.35.1"
+accesskit_windows = "0.35.3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-accesskit_macos = "0.27.1"
+accesskit_macos = "0.27.3"
 
 [target.'cfg(any(target_os = "linux", target_os = "dragonfly", target_os = "freebsd", target_os = "openbsd", target_os = "netbsd"))'.dependencies]
-accesskit_unix = "0.24.0"
+accesskit_unix = "0.24.2"
 
 [target.'cfg(target_os = "android")'.dependencies]
-accesskit_android = "0.9.0"
+accesskit_android = "0.10.0"
 
 [target.'cfg(any(target_os = "ios", target_os = "tvos", target_os = "visionos", target_os = "watchos"))'.dependencies]
-accesskit_ios = "0.2.1"
+accesskit_ios = "0.3.0"
+objc2 = "0.5.2"
+objc2-foundation = { version = "0.2.2", features = ["NSGeometry", "NSThread"] }
+objc2-ui-kit = { version = "0.2.2", features = ["UITextInput"] }
 
 [profile.release]
 lto = true
