@@ -76,6 +76,17 @@
   * dependencies
     * accesskit_unix bumped from 0.11.0 to 0.11.1
 
+## [0.24.0](https://github.com/AccessKit/accesskit-c/compare/0.23.2...0.24.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* Update AccessKit crates ([#125](https://github.com/AccessKit/accesskit-c/issues/125))
+
+### deps
+
+* Update AccessKit crates ([#125](https://github.com/AccessKit/accesskit-c/issues/125)) ([b695e8e](https://github.com/AccessKit/accesskit-c/commit/b695e8e6866743c4709e412f7bb2fb48ddbb7618))
+
 ## [0.23.2](https://github.com/AccessKit/accesskit-c/compare/0.23.1...0.23.2) (2026-11-01)
 
 
