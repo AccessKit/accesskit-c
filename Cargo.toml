@@ -33,9 +33,9 @@ accesskit_android = "0.10.0"
 
 [target.'cfg(any(target_os = "ios", target_os = "tvos", target_os = "visionos", target_os = "watchos"))'.dependencies]
 accesskit_ios = "0.3.0"
-objc2 = "0.5.2"
-objc2-foundation = { version = "0.2.2", features = ["NSGeometry", "NSThread"] }
-objc2-ui-kit = { version = "0.2.2", features = ["UITextInput"] }
+objc2 = "0.6.5"
+objc2-foundation = { version = "0.3.2", features = ["NSGeometry", "NSThread"] }
+objc2-ui-kit = { version = "0.3.2", features = ["UITextInput"] }
 
 [profile.release]
 lto = true
